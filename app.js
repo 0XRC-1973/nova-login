@@ -172,17 +172,25 @@ const current = { x: 0, y: 0, rot: 0 };
 const target = { x: 0, y: 0, rot: 0 };
 const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
 
-function evadePointer(clientX, clientY, extraBoost = 0) {
-  if (isValid || isLoading) return;
-
+function getBounds() {
   const rect = dock.getBoundingClientRect();
   const hw = cta.offsetWidth / 2;
   const hh = cta.offsetHeight / 2;
   const pad = 10;
+  return {
+    rect,
+    hw,
+    hh,
+    maxX: Math.max(0, rect.width / 2 - hw - pad),
+    maxY: Math.max(0, rect.height / 2 - hh - pad),
+  };
+}
 
-  const maxX = rect.width / 2 - hw - pad;
-  const maxY = rect.height / 2 - hh - pad;
+// Desktop mouse chase
+function evadePointer(clientX, clientY) {
+  if (isValid || isLoading) return;
 
+  const { rect, hw, hh, maxX, maxY } = getBounds();
   const mx = clientX - (rect.left + rect.width / 2);
   const my = clientY - (rect.top + rect.height / 2);
 
@@ -193,9 +201,9 @@ function evadePointer(clientX, clientY, extraBoost = 0) {
   const ey = Math.max(Math.abs(dy) - hh, 0);
   const edgeDist = Math.hypot(ex, ey);
 
-  const triggerRadius = 46 + extraBoost;
+  const triggerRadius = 46;
   if (edgeDist < triggerRadius) {
-    const push = (triggerRadius - edgeDist) * 1.45 + 28 + extraBoost;
+    const push = (triggerRadius - edgeDist) * 1.45 + 24;
     const angle = Math.atan2(dy || (Math.random() - 0.5), dx || (Math.random() - 0.5));
 
     let nx = current.x + Math.cos(angle) * push;
@@ -213,29 +221,56 @@ function evadePointer(clientX, clientY, extraBoost = 0) {
   }
 }
 
-// Mouse hover + Touch drag
-dock.addEventListener("pointermove", (e) => {
-  evadePointer(e.clientX, e.clientY);
-});
+// Mobile / Tablet tap jump (har tap par door bhaagega)
+function jumpAway() {
+  if (isValid || isLoading) return;
 
-// Mobile/Tablet par direct tap karne par button jump kar jaye
-cta.addEventListener("pointerdown", (e) => {
-  if (!isValid && !isLoading && e.pointerType !== "mouse") {
-    e.preventDefault();
-    evadePointer(e.clientX, e.clientY, 35);
+  const { maxX, maxY } = getBounds();
+  // Opposite side par bhejo taaki pakda na ja sake
+  const dirX = current.x >= 0 ? -1 : 1;
+  const nx = dirX * (maxX * (0.65 + Math.random() * 0.35));
+  const ny = (Math.random() * 2 - 1) * maxY;
+
+  target.x = clamp(nx, -maxX, maxX);
+  target.y = clamp(ny, -maxY, maxY);
+  target.rot = clamp((target.x - current.x) * 0.12, -10, 10);
+}
+
+// Mouse hover
+dock.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "mouse") {
+    evadePointer(e.clientX, e.clientY);
   }
 });
 
-dock.addEventListener("pointerleave", () => {
-  target.x = 0;
-  target.y = 0;
-  target.rot = 0;
+// Mobile/Tablet touch par turant jump
+cta.addEventListener(
+  "touchstart",
+  (e) => {
+    if (!isValid && !isLoading) {
+      e.preventDefault();
+      jumpAway();
+    }
+  },
+  { passive: false }
+);
+
+// Sirf mouse bahar jane par center aaye (mobile par nahi)
+dock.addEventListener("pointerleave", (e) => {
+  if (e.pointerType === "mouse") {
+    target.x = 0;
+    target.y = 0;
+    target.rot = 0;
+  }
 });
 
-cta.addEventListener("focus", () => {
-  target.x = 0;
-  target.y = 0;
-  target.rot = 0;
+// Sirf keyboard Tab se focus hone par center aaye
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") {
+    target.x = 0;
+    target.y = 0;
+    target.rot = 0;
+  }
 });
 
 // ==========================================
