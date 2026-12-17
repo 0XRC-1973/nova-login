@@ -166,19 +166,14 @@ togglePassword.addEventListener("click", () => {
 });
 
 // ==========================================
-// 4. CATCH THE BUTTON PHYSICS + ELASTIC BAND
+// 4. CATCH THE BUTTON PHYSICS (Desktop + Mobile/Tablet)
 // ==========================================
-const canChase = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-if (canChase) {
-  document.documentElement.classList.add("can-chase");
-}
-
 const current = { x: 0, y: 0, rot: 0 };
 const target = { x: 0, y: 0, rot: 0 };
 const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
 
-dock.addEventListener("pointermove", (e) => {
-  if (!canChase || isValid || isLoading || e.pointerType !== "mouse") return;
+function evadePointer(clientX, clientY, extraBoost = 0) {
+  if (isValid || isLoading) return;
 
   const rect = dock.getBoundingClientRect();
   const hw = cta.offsetWidth / 2;
@@ -188,8 +183,8 @@ dock.addEventListener("pointermove", (e) => {
   const maxX = rect.width / 2 - hw - pad;
   const maxY = rect.height / 2 - hh - pad;
 
-  const mx = e.clientX - (rect.left + rect.width / 2);
-  const my = e.clientY - (rect.top + rect.height / 2);
+  const mx = clientX - (rect.left + rect.width / 2);
+  const my = clientY - (rect.top + rect.height / 2);
 
   const dx = current.x - mx;
   const dy = current.y - my;
@@ -198,9 +193,9 @@ dock.addEventListener("pointermove", (e) => {
   const ey = Math.max(Math.abs(dy) - hh, 0);
   const edgeDist = Math.hypot(ex, ey);
 
-  const triggerRadius = 46;
+  const triggerRadius = 46 + extraBoost;
   if (edgeDist < triggerRadius) {
-    const push = (triggerRadius - edgeDist) * 1.45 + 22;
+    const push = (triggerRadius - edgeDist) * 1.45 + 28 + extraBoost;
     const angle = Math.atan2(dy || (Math.random() - 0.5), dx || (Math.random() - 0.5));
 
     let nx = current.x + Math.cos(angle) * push;
@@ -216,6 +211,19 @@ dock.addEventListener("pointermove", (e) => {
     target.y = ny;
     target.rot = clamp((nx - current.x) * 0.14, -9, 9);
   }
+}
+
+// Mouse hover + Touch drag
+dock.addEventListener("pointermove", (e) => {
+  evadePointer(e.clientX, e.clientY);
+});
+
+// Mobile/Tablet par direct tap karne par button jump kar jaye
+cta.addEventListener("pointerdown", (e) => {
+  if (!isValid && !isLoading && e.pointerType !== "mouse") {
+    e.preventDefault();
+    evadePointer(e.clientX, e.clientY, 35);
+  }
 });
 
 dock.addEventListener("pointerleave", () => {
@@ -229,33 +237,6 @@ cta.addEventListener("focus", () => {
   target.y = 0;
   target.rot = 0;
 });
-
-function tick() {
-  const ease = 0.18;
-  current.x += (target.x - current.x) * ease;
-  current.y += (target.y - current.y) * ease;
-  current.rot += (target.rot - current.rot) * ease;
-
-  cta.style.setProperty("--x", `${current.x.toFixed(2)}px`);
-  cta.style.setProperty("--y", `${current.y.toFixed(2)}px`);
-  cta.style.setProperty("--rot", `${current.rot.toFixed(2)}deg`);
-
-  const moved = Math.hypot(current.x, current.y) > 2;
-  dock.classList.toggle("is-chasing", moved && !isValid);
-
-  const cx = dock.clientWidth / 2;
-  const cy = dock.clientHeight / 2;
-  const bx = cx + current.x;
-  const by = cy + current.y;
-  const midX = (cx + bx) / 2;
-  const midY = (cy + by) / 2 + current.x * 0.06;
-
-  bandPath.setAttribute("d", `M ${cx} ${cy} Q ${midX} ${midY} ${bx} ${by}`);
-
-  requestAnimationFrame(tick);
-}
-
-requestAnimationFrame(tick);
 
 // ==========================================
 // 5. FIREBASE AUTH HANDLERS
