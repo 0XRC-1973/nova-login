@@ -303,10 +303,6 @@ input:focus {
   outline-offset: 4px;
 }
 
-/* html:not(.can-chase) .cta {
-  transform: translate3d(0, 0, 0) rotate(0deg) !important;
-} */
-
 .status {
   display: flex;
   align-items: center;

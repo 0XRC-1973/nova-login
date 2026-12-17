@@ -221,12 +221,11 @@ function evadePointer(clientX, clientY) {
   }
 }
 
-// Mobile / Tablet tap jump (har tap par door bhaagega)
+// Mobile / Tablet tap jump
 function jumpAway() {
   if (isValid || isLoading) return;
 
   const { maxX, maxY } = getBounds();
-  // Opposite side par bhejo taaki pakda na ja sake
   const dirX = current.x >= 0 ? -1 : 1;
   const nx = dirX * (maxX * (0.65 + Math.random() * 0.35));
   const ny = (Math.random() * 2 - 1) * maxY;
@@ -236,26 +235,29 @@ function jumpAway() {
   target.rot = clamp((target.x - current.x) * 0.12, -10, 10);
 }
 
-// Mouse hover
+// Desktop mouse hover
 dock.addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
     evadePointer(e.clientX, e.clientY);
   }
 });
 
-// Mobile/Tablet touch par turant jump
-cta.addEventListener(
-  "touchstart",
-  (e) => {
-    if (!isValid && !isLoading) {
-      e.preventDefault();
-      jumpAway();
-    }
-  },
-  { passive: false }
-);
+// Mobile / Tablet touch + click fallback
+cta.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" && !isValid && !isLoading) {
+    e.preventDefault();
+    jumpAway();
+  }
+});
 
-// Sirf mouse bahar jane par center aaye (mobile par nahi)
+cta.addEventListener("click", (e) => {
+  if (!isValid && !isLoading) {
+    e.preventDefault();
+    jumpAway();
+  }
+});
+
+// Mouse bahar jane par center aaye
 dock.addEventListener("pointerleave", (e) => {
   if (e.pointerType === "mouse") {
     target.x = 0;
@@ -264,7 +266,7 @@ dock.addEventListener("pointerleave", (e) => {
   }
 });
 
-// Sirf keyboard Tab se focus hone par center aaye
+// Keyboard Tab par center aaye
 window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") {
     target.x = 0;
@@ -273,6 +275,33 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+// Animation loop + elastic SVG tether
+function tick() {
+  const ease = 0.18;
+  current.x += (target.x - current.x) * ease;
+  current.y += (target.y - current.y) * ease;
+  current.rot += (target.rot - current.rot) * ease;
+
+  cta.style.setProperty("--x", `${current.x.toFixed(2)}px`);
+  cta.style.setProperty("--y", `${current.y.toFixed(2)}px`);
+  cta.style.setProperty("--rot", `${current.rot.toFixed(2)}deg`);
+
+  const moved = Math.hypot(current.x, current.y) > 2;
+  dock.classList.toggle("is-chasing", moved && !isValid);
+
+  const cx = dock.clientWidth / 2;
+  const cy = dock.clientHeight / 2;
+  const bx = cx + current.x;
+  const by = cy + current.y;
+  const midX = (cx + bx) / 2;
+  const midY = (cy + by) / 2 + current.x * 0.06;
+
+  bandPath.setAttribute("d", `M ${cx} ${cy} Q ${midX} ${midY} ${bx} ${by}`);
+
+  requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);
 // ==========================================
 // 5. FIREBASE AUTH HANDLERS
 // ==========================================
